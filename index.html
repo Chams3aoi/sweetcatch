@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>SWEET CATCH Game</title>
+    <style>
+        html,
+        body {
+            height: 100%;
+            margin: 0;
+            background: #ffdbea;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: "Trebuchet MS", sans-serif;
+        }
+
+        canvas {
+            background: linear-gradient(#ffe8f2, #ffd6e8);
+            border-radius: 20px;
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.15);
+        }
+
+        html,
+        body {
+            height: 100%;
+            margin: 0;
+            background: #ffdbea;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: "Trebuchet MS", sans-serif;
+        }
+
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .title {
+            text-align: center;
+            color: #d34f73;
+            font-size: 42px;
+            margin-bottom: 12px;
+            text-shadow: 2px 2px #ffe6f0;
+        }
+
+        canvas {
+            background: linear-gradient(#ffe8f2, #ffd6e8);
+            border-radius: 20px;
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.15);
+        }
+    </style>
+</head>
+
+<body>
+    <div class="game-container">
+        <h1 class="title">🍓 Sweet Catch 🍓</h1>
+        <canvas id="gameCanvas" width="700" height="500"></canvas>
+    </div>
+    <script>
+        // ----------------------------------
+        // Sweet Catch (Cute Version)
+        // ----------------------------------
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+
+        // ---- Load images ----
+        const basketImg = new Image(); basketImg.src = "basket.png";
+        const strawberryImg = new Image(); strawberryImg.src = "strawberry.png";
+        const flowerImg = new Image(); flowerImg.src = "flower.png";
+        const ribbonImg = new Image(); ribbonImg.src = "ribbon.png";
+
+        // ---- Music ----
+        const bgMusic = new Audio("music.mp3");
+        bgMusic.loop = true;
+        bgMusic.volume = 0.6;
+
+        // Play when user interacts (browser blocks auto-play)
+        window.addEventListener("click", () => { if (bgMusic.paused) bgMusic.play(); }, { once: true });
+
+        // ---- Game Variables ----
+        let basket = {
+            x: canvas.width / 2 - 60,
+            y: canvas.height - 95,
+            width: 100,   // wider basket
+            height: 90,   // more natural aspect ratio
+            speed: 7
+        };
+        let items = [];
+        let score = 0;
+        let highScore = parseInt(localStorage.getItem("sweet_highscore") || "0", 10);
+        let timeLeft = 45; // seconds
+        let running = true;
+
+        // Controls
+        const keys = {};
+        window.addEventListener("keydown", e => keys[e.key] = true);
+        window.addEventListener("keyup", e => keys[e.key] = false);
+
+        // ---- Falling items ----
+        const types = [
+            { img: strawberryImg, size: 60, score: 1 },
+            { img: flowerImg, size: 60, score: 1 },
+            { img: ribbonImg, size: 60, score: 1 }
+        ];
+
+        function spawn() {
+            if (!running) return;
+            const t = types[Math.floor(Math.random() * types.length)];
+            const s = t.size * (0.8 + Math.random() * 0.4);
+            items.push({
+                img: t.img, x: Math.random() * (canvas.width - s), y: -s, width: s, height: s,
+                speed: 2 + Math.random() * 3, score: t.score
+            });
+        }
+        const spawnInterval = setInterval(spawn, 650);
+
+        // ---- Timer ----
+        const timerInterval = setInterval(() => {
+            if (!running) return;
+            timeLeft--;
+            if (timeLeft <= 0) endGame();
+        }, 1000);
+
+        // ---- Collision ----
+        function collide(a, b) {
+            return a.x < b.x + b.width &&
+                a.x + a.width > b.x &&
+                a.y < b.y + b.height &&
+                a.y + a.height > b.y;
+        }
+
+        // ---- Update loop ----
+        function update() {
+            if (!running) return;
+            // Move basket
+            if (keys["ArrowLeft"] || keys["a"]) basket.x -= basket.speed;
+            if (keys["ArrowRight"] || keys["d"]) basket.x += basket.speed;
+            basket.x = Math.max(0, Math.min(canvas.width - basket.width, basket.x));
+
+            // Move & check items
+            for (let i = items.length - 1; i >= 0; i--) {
+                const it = items[i];
+                it.y += it.speed;
+                if (it.y > canvas.height + 40) { items.splice(i, 1); continue; }
+                const basketHit = { x: basket.x + 10, y: basket.y + 20, width: basket.width - 20, height: basket.height - 20 };
+                if (collide(it, basketHit)) {
+                    score += it.score;
+                    items.splice(i, 1);
+                }
+            }
+            draw();
+            requestAnimationFrame(update);
+        }
+
+        // ---- Draw everything ----
+        function draw() {
+            // Background
+            ctx.fillStyle = "#ffe6f0";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Floating hearts
+            for (let i = 0; i < 20; i++) {
+                ctx.fillStyle = i % 2 ? "#ffd9e8" : "#ffeef5";
+                const r = 2 + Math.random() * 3;
+                ctx.beginPath();
+                ctx.arc(Math.random() * canvas.width, Math.random() * canvas.height, r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Items
+            for (const it of items) {
+                if (it.img.complete) ctx.drawImage(it.img, it.x, it.y, it.width, it.height);
+            }
+
+            // Basket
+            if (basketImg.complete)
+                ctx.drawImage(basketImg, basket.x, basket.y, basket.width, basket.height);
+
+            // UI
+            ctx.fillStyle = "#6b2b3a";
+            ctx.font = "24px Trebuchet MS";
+            ctx.textAlign = "left";
+            ctx.fillText("Score: " + score, 20, 36);
+            ctx.fillText("High: " + highScore, 20, 70);
+            ctx.textAlign = "right";
+            ctx.fillText("Time: " + timeLeft + "s", canvas.width - 20, 36);
+            ctx.textAlign = "center";
+            ctx.font = "16px Arial";
+            ctx.fillStyle = "#914b63";
+            ctx.fillText("Use ← → or A D to move • Click to start music", canvas.width / 2, canvas.height - 10);
+        }
+
+        // ---- End game ----
+        function endGame() {
+            running = false;
+            clearInterval(spawnInterval);
+            clearInterval(timerInterval);
+            bgMusic.pause();
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem("sweet_highscore", String(highScore));
+            }
+
+            ctx.fillStyle = "rgba(0,0,0,0.6)";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "#fff";
+            ctx.textAlign = "center";
+            ctx.font = "44px Trebuchet MS";
+            ctx.fillText("⏰ Time's Up!", canvas.width / 2, canvas.height / 2 - 40);
+            ctx.font = "28px Trebuchet MS";
+            ctx.fillText("Your Score: " + score, canvas.width / 2, canvas.height / 2 + 10);
+            ctx.fillText("High Score: " + highScore, canvas.width / 2, canvas.height / 2 + 50);
+            ctx.font = "18px Trebuchet MS";
+            ctx.fillText("Press F5 or refresh to play again", canvas.width / 2, canvas.height / 2 + 90);
+        }
+
+        // ---- Start ----
+        draw();
+        update();
+    </script>
+</body>
+
+</html>
